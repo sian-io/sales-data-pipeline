@@ -19,7 +19,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db_init:/docker-entrypoint-initdb.d
+      - ./db_init:/docker-entrypoint-initdb.d:z
     networks:
       - etl_net
     healthcheck:
@@ -40,8 +40,8 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ./airflow/dags:/opt/airflow/dags
-      - ./pipeline:/opt/airflow/dags/pipeline
+      - ./airflow/dags:/opt/airflow/dags:z
+      - ./pipeline:/opt/airflow/dags/pipeline:z
     command: >
         bash -c "airflow standalone"
     networks:
