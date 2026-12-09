@@ -1,35 +1,49 @@
 import pytest
 import pandas as pd
 import json
+import os
 from unittest.mock import patch, MagicMock
 from pipeline.tasks import (
-    extract_data, 
-    transform_data, 
-    load_data, 
-    schema
+    extract_data,
+    transform_data,
+    load_data,
+    ORDER_COLUMNS,
+    ORDER_ITEM_COLUMNS,
+    PAYMENT_COLUMNS,
+    TARGET_TABLES
 )
 
 @pytest.fixture
 def mock_raw_json_data():
-    """Creates a mock JSON payload to simulate the raw data extractor output."""
+    """Creates a mock JSON payload to simulate the raw orders extractor output."""
     return [
-        # Normal active record (must be processed)
+        # Normal delivered order with multiple items (must be processed)
         {
-            'seller_id': 1, 'product_id': 10, 'category': 'Electronics',
-            'quantity': 2, 'price': 100.0, 'status': 'Delivered',
-            'date': '2026-06-14', 'time': '10:30:00'
+            'order_id': 20260821000001, 'customer_id': 12, 'seller_id': 3,
+            'status': 'Delivered', 'date': '2026-08-21', 'time': '10:30:00',
+            'shipped_at': '2026-08-21 15:45:00', 'delivered_at': '2026-08-22 09:10:00',
+            'shipping_fee': 0.0,
+            'items': [
+                {'product_id': 5, 'quantity': 2, 'unit_price': 100.0},
+                {'product_id': 9, 'quantity': 1, 'unit_price': 50.0}
+            ],
+            'payment': {'method': 'Pix', 'installments': 1, 'amount': 250.0, 'paid_at': '2026-08-21 10:35:00'}
         },
-        # Cancelled record (must be filtered out and dropped)
+        # Cancelled order (must be filtered out along with its items and payment)
         {
-            'seller_id': 2, 'product_id': 20, 'category': 'Tools',
-            'quantity': 1, 'price': 50.0, 'status': 'Cancelled',
-            'date': '2026-06-14', 'time': '11:00:00'
+            'order_id': 20260821000002, 'customer_id': 44, 'seller_id': 1,
+            'status': 'Cancelled', 'date': '2026-08-21', 'time': '11:00:00',
+            'shipped_at': None, 'delivered_at': None, 'shipping_fee': 24.9,
+            'items': [{'product_id': 20, 'quantity': 1, 'unit_price': 89.9}],
+            'payment': {'method': 'Credit Card', 'installments': 3, 'amount': 114.8, 'paid_at': None}
         },
-        # Out-of-order record (must be sorted chronologically)
+        # Out-of-order pending order (must be sorted chronologically)
         {
-            'seller_id': 3, 'product_id': 30, 'category': 'Toys',
-            'quantity': 3, 'price': 10.0, 'status': 'Shipped',
-            'date': '2026-06-14', 'time': '09:15:00'
+            'order_id': 20260821000003, 'customer_id': 87, 'seller_id': 7,
+            'status': 'Pending', 'date': '2026-08-21', 'time': '09:15:00',
+            'shipped_at': None, 'delivered_at': None, 'shipping_fee': 19.9,
+            'items': [{'product_id': 33, 'quantity': 3, 'unit_price': 10.0}],
+            'payment': {'method': 'Bank Transfer', 'installments': 1, 'amount': 49.9, 'paid_at': None}
         }
     ]
 
@@ -49,7 +63,7 @@ def test_extract_data_saves_json(mock_get, tmp_path):
     extract_data(url="http://fake-api/data", output_path=str(fake_output_file))
 
     mock_get.assert_called_once_with("http://fake-api/data")
-    
+
     with open(fake_output_file, 'r') as f:
         written_data = json.load(f)
     assert written_data == [{"item": "data"}]
@@ -58,7 +72,7 @@ def test_extract_data_saves_json(mock_get, tmp_path):
 # TRANSFORM TASK UNIT TEST
 
 def test_transform_data_logic(mock_raw_json_data, tmp_path):
-    """Validates entire Pandas vector mathematics, cleanings, and sorting logic."""
+    """Validates the flattening of nested payloads, cleaning and chronological sorting."""
     fake_input_file = tmp_path / "sales_data_raw.json"
     fake_output_dir = tmp_path / "sales_data_processed"
 
@@ -67,44 +81,73 @@ def test_transform_data_logic(mock_raw_json_data, tmp_path):
 
     transform_data(input_path=str(fake_input_file), output_path=str(fake_output_dir))
 
-    processed_df = pd.read_parquet(fake_output_dir)
+    orders_df = pd.read_parquet(fake_output_dir / "orders.parquet")
+    items_df = pd.read_parquet(fake_output_dir / "order_items.parquet")
+    payments_df = pd.read_parquet(fake_output_dir / "payments.parquet")
 
-    assert 'Cancelled' not in processed_df['status'].values
-    assert len(processed_df) == 2  # Out of 3 initial records, 1 was dropped
+    assert list(orders_df.columns) == ORDER_COLUMNS
+    assert list(items_df.columns) == ORDER_ITEM_COLUMNS
+    assert list(payments_df.columns) == PAYMENT_COLUMNS
 
-    assert processed_df.iloc[0]['seller_id'] == 3
-    
-    assert processed_df.loc[processed_df['seller_id'] == 1, 'revenue'].values[0] == 200.0
-    assert processed_df.loc[processed_df['seller_id'] == 3, 'revenue'].values[0] == 30.0
+    assert 'Cancelled' not in orders_df['status'].values
+    assert len(orders_df) == 2  # Out of 3 initial orders, 1 was dropped
 
-    assert 'date' not in processed_df.columns
-    assert 'time' not in processed_df.columns
-    assert 'datetime' in processed_df.columns
-    assert pd.api.types.is_datetime64_any_dtype(processed_df['datetime'])
+    cancelled_id = 20260821000002
+    assert cancelled_id not in items_df['order_id'].values
+    assert cancelled_id not in payments_df['order_id'].values
+    assert len(items_df) == 3  # 2 items from the first order + 1 from the third
+
+    assert orders_df.iloc[0]['id'] == 20260821000003  # Chronological sorting
+
+    first_total = orders_df.loc[orders_df['id'] == 20260821000001, 'total_amount'].values[0]
+    third_total = orders_df.loc[orders_df['id'] == 20260821000003, 'total_amount'].values[0]
+    assert first_total == 250.0  # 2 * 100.0 + 50.0 with free shipping
+    assert third_total == pytest.approx(49.9)  # 3 * 10.0 + 19.9 shipping fee
+
+    assert pd.api.types.is_datetime64_any_dtype(orders_df['ordered_at'])
+    assert pd.api.types.is_datetime64_any_dtype(orders_df['shipped_at'])
+    assert pd.api.types.is_datetime64_any_dtype(payments_df['paid_at'])
+
+    pending_row = orders_df[orders_df['status'] == 'Pending'].iloc[0]
+    assert pd.isna(pending_row['shipped_at'])
+    assert pd.isna(pending_row['delivered_at'])
+    assert 'revenue' not in items_df.columns  # Revenue is generated by the database
 
 
 # LOAD TASK UNIT TEST
 
 def test_load_data_raises_value_error_on_empty_df(tmp_path):
     """Validates load_data safely throws an exception if the dataframe is empty."""
-    fake_empty_parquet = tmp_path / "empty.parquet"
-    
-    pd.DataFrame().to_parquet(fake_empty_parquet)
+    fake_empty_dir = tmp_path / "empty_dataset"
+    fake_empty_dir.mkdir()
+
+    pd.DataFrame().to_parquet(fake_empty_dir / "orders.parquet")
 
     with pytest.raises(ValueError, match="DataFrame is empty. No data to load into PostgreSQL."):
-        load_data(input_path=str(fake_empty_parquet), db_conn="sqlite:///:memory:")
+        load_data(input_path=str(fake_empty_dir), db_conn="sqlite:///:memory:")
 
 
 @patch('pipeline.tasks.create_engine')
 @patch('pandas.DataFrame.to_sql')
 def test_load_data_triggers_db_loading(mock_to_sql, mock_create_engine, mock_raw_json_data, tmp_path):
-    """Validates that load_data instantiates a SQLAlchemy engine and invokes the to_sql load mechanism."""
-    fake_parquet_file = tmp_path / "data.parquet"
-    
-    df_with_schema = pd.DataFrame(mock_raw_json_data).astype(schema)
-    df_with_schema.to_parquet(fake_parquet_file)
+    """Validates that load_data instantiates a SQLAlchemy engine and loads all three fact tables."""
+    fake_input_file = tmp_path / "sales_data_raw.json"
+    fake_output_dir = tmp_path / "sales_data_processed"
 
-    load_data(input_path=str(fake_parquet_file), db_conn="postgresql+psycopg2://admin:admin@postgres:5432/pipeline_db")
+    with open(fake_input_file, 'w') as f:
+        json.dump(mock_raw_json_data, f)
+
+    transform_data(input_path=str(fake_input_file), output_path=str(fake_output_dir))
+
+    load_data(input_path=str(fake_output_dir), db_conn="postgresql+psycopg2://admin:admin@postgres:5432/pipeline_db")
 
     mock_create_engine.assert_called_once_with("postgresql+psycopg2://admin:admin@postgres:5432/pipeline_db")
-    mock_to_sql.assert_called_once()
+    assert mock_to_sql.call_count == len(TARGET_TABLES)
+
+    loaded_tables = [call.args[0] for call in mock_to_sql.call_args_list]
+    assert loaded_tables == list(TARGET_TABLES)
+
+    for call in mock_to_sql.call_args_list:
+        assert call.kwargs['schema'] == 'treated'
+        assert call.kwargs['if_exists'] == 'append'
+        assert call.kwargs['index'] is False
