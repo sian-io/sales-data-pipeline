@@ -55,6 +55,7 @@ services:
       DBT_PROFILES_DIR: /opt/airflow/dbt
       DBT_TARGET_PATH: /tmp/dbt/target
       DBT_LOG_PATH: /tmp/dbt/logs
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     ports:
       - "8080:8080"
     volumes:

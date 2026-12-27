@@ -381,14 +381,14 @@ sales-data-pipeline/
 ## 5. Phased Implementation Checklist
 
 - [x] **Task 1 — Pivot Repository Documentation**: Replace legacy `docs/PLAN.md` and 3 legacy ADRs with the PostgreSQL + dbt + Airflow 3 + Streamlit plan and 3 `Proposed` ADRs (`001-postgresql-medallion-and-dbt-elt.md`, `002-api-source-of-truth-and-3nf-silver.md`, `003-kimball-dual-grain-and-deterministic-scd2.md`).
-- [ ] **Task 2 — Multi-Endpoint Deterministic FastAPI**: Refactor `api/` (`v3.0.0`) with `/health`, `/customers`, `/sellers`, `/products?date=...`, and `/orders?date=...&limit=...`, monthly SCD2 price/cost revisions, and `tests/test_api.py`.
-- [ ] **Task 3 — PostgreSQL Bronze Init, Isolated dbt Image & Compose Stack**: Replace `db_init/init.sql` with `01-init-databases.sql` (`airflow_db`) and `02-init-bronze.sql` (`bronze`/`silver`/`gold` schemas + 4 `bronze.raw_*` tables); configure `airflow/Dockerfile` (`/opt/airflow/dbt_venv`) and `docker-compose.yaml` (`DBT_TARGET_PATH=/tmp/dbt/target`, `DBT_LOG_PATH=/tmp/dbt/logs`).
-- [ ] **Task 4 — Python Bronze EL & dbt Runner**: Replace `pipeline/tasks.py` and `tests/test_etl.py` with `pipeline/config.py`, `pipeline/bronze.py`, `pipeline/dbt_runner.py`, and `tests/test_bronze.py`.
-- [ ] **Task 5 — dbt Project & Silver 3NF Models + Tests**: Implement `dbt/dbt_project.yml`, `profiles.yml`, `generate_schema_name.sql`, `sources.yml`, `_int_product_snapshots.sql`, 8 Silver 3NF models with enforced contracts, and singular Silver/Bronze parity tests.
-- [ ] **Task 6 — Gold Kimball Star Schema, SCD2 & Reconciliation Tests**: Implement `dim_date`, `dim_customer`, `dim_seller`, `dim_product` (window-function SCD2), `fact_order_items`, `fact_orders`, `mart_daily_sales`, and singular SCD2/reconciliation/PII tests.
-- [ ] **Task 7 — Airflow 3 DAG, Strict Test Runner, Backfill CLI & SQL Queries**: Rewrite `airflow/dags/etl_dag.py` (`is_paused_upon_creation=True`), create `scripts/backfill.py`, `scripts/run_dag_test.py`, `queries/*.sql`, and `tests/test_backfill.py`.
-- [ ] **Task 8 — Gold-Only Streamlit Dashboard**: Build `dashboard/` (`:8501`) with raw-cursor queries, empty-state banner, dual-grain filters, SCD2 history view, and `tests/test_dashboard.py`.
-- [ ] **Task 9 — CI Workflow, Portfolio README & ADR Acceptance**: Update `.github/workflows/ci.yaml` and `README.md`, run full clean-volume verification, and promote the 3 ADRs from `Proposed` to `Accepted`.
+- [x] **Task 2 — Multi-Endpoint Deterministic FastAPI**: Refactor `api/` (`v3.0.0`) with `/health`, `/customers`, `/sellers`, `/products?date=...`, and `/orders?date=...&limit=...`, monthly SCD2 price/cost revisions, and `tests/test_api.py`.
+- [x] **Task 3 — PostgreSQL Bronze Init, Isolated dbt Image & Compose Stack**: Replace `db_init/init.sql` with `01-init-databases.sql` (`airflow_db`) and `02-init-bronze.sql` (`bronze`/`silver`/`gold` schemas + 4 `bronze.raw_*` tables); configure `airflow/Dockerfile` (`/opt/airflow/dbt_venv`) and `docker-compose.yaml` (`DBT_TARGET_PATH=/tmp/dbt/target`, `DBT_LOG_PATH=/tmp/dbt/logs`).
+- [x] **Task 4 — Python Bronze EL & dbt Runner**: Replace `pipeline/tasks.py` and `tests/test_etl.py` with `pipeline/config.py`, `pipeline/bronze.py`, `pipeline/dbt_runner.py`, and `tests/test_bronze.py`.
+- [x] **Task 5 — dbt Project & Silver 3NF Models + Tests**: Implement `dbt/dbt_project.yml`, `profiles.yml`, `generate_schema_name.sql`, `sources.yml`, `_int_product_snapshots.sql`, 8 Silver 3NF models with enforced contracts, and singular Silver/Bronze parity tests.
+- [x] **Task 6 — Gold Kimball Star Schema, SCD2 & Reconciliation Tests**: Implement `dim_date`, `dim_customer`, `dim_seller`, `dim_product` (window-function SCD2), `fact_order_items`, `fact_orders`, `mart_daily_sales`, and singular SCD2/reconciliation/PII tests.
+- [x] **Task 7 — Airflow 3 DAG, Strict Test Runner, Backfill CLI & SQL Queries**: Rewrite `airflow/dags/etl_dag.py` (`is_paused_upon_creation=True`), create `scripts/backfill.py`, `scripts/run_dag_test.py`, `queries/*.sql`, and `tests/test_backfill.py`.
+- [x] **Task 8 — Gold-Only Streamlit Dashboard**: Build `dashboard/` (`:8501`) with raw-cursor queries, empty-state banner, dual-grain filters, SCD2 history view, and `tests/test_dashboard.py`.
+- [x] **Task 9 — CI Workflow, Portfolio README & ADR Acceptance**: Update `.github/workflows/ci.yaml` and `README.md`, run full clean-volume verification, and promote the 3 ADRs from `Proposed` to `Accepted`.
 
 ---
 

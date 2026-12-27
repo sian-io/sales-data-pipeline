@@ -1,6 +1,6 @@
 ## ADR 002: FastAPI Sole Source of Truth, Bronze JSONB, and Strict 3NF Silver
 
-* **Status:** Proposed
+* **Status:** Accepted
 * **Date:** 2026-12-27
 
 ### Context

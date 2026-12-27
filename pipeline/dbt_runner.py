@@ -18,4 +18,5 @@ def run_dbt(args: list[str], config: PipelineConfig | None = None) -> None:
     env = os.environ.copy()
     env["DBT_TARGET_PATH"] = cfg.dbt_target_path
     env["DBT_LOG_PATH"] = cfg.dbt_log_path
+    env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "false"
     subprocess.run(cmd, env=env, check=True)

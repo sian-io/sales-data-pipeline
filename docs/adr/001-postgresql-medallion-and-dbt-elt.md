@@ -1,6 +1,6 @@
 ## ADR 001: PostgreSQL Medallion Architecture and dbt-postgres ELT
 
-* **Status:** Proposed
+* **Status:** Accepted
 * **Date:** 2026-12-27
 
 ### Context

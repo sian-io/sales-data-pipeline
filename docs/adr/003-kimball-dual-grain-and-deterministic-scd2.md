@@ -1,6 +1,6 @@
 ## ADR 003: Kimball Dual-Grain Star Schema, PII Stripping, and Deterministic SCD Type 2
 
-* **Status:** Proposed
+* **Status:** Accepted
 * **Date:** 2026-12-27
 
 ### Context
