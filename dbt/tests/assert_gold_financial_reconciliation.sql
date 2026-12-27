@@ -50,8 +50,8 @@ FULL OUTER JOIN order_items_totals oit ON oit.batch_date = sp.batch_date
 FULL OUTER JOIN orders_totals ot ON ot.batch_date = COALESCE(sp.batch_date, oit.batch_date)
 FULL OUTER JOIN mart_totals mt ON mt.batch_date = COALESCE(sp.batch_date, oit.batch_date, ot.batch_date)
 WHERE ABS(COALESCE(sp.payments_total, 0) - COALESCE(ot.orders_total_amount, 0)) > 0.00
-   OR ABS(COALESCE(ot.orders_total_amount, 0) - COALESCE(oit.items_revenue_total + ot.orders_shipping_total, 0)) > 0.00
+   OR ABS(COALESCE(ot.orders_total_amount, 0) - (COALESCE(oit.items_revenue_total, 0) + COALESCE(ot.orders_shipping_total, 0))) > 0.00
    OR ABS(COALESCE(ot.orders_gross_profit, 0) - COALESCE(oit.items_profit_total, 0)) > 0.00
    OR ABS(COALESCE(mt.gross_revenue, 0) - COALESCE(ot.orders_total_amount, 0)) > 0.00
-   OR ABS(COALESCE(mt.net_revenue, 0) - COALESCE(mt.net_items_revenue + mt.shipping_revenue, 0)) > 0.00
-   OR ABS(COALESCE(mt.net_gross_profit, 0) - COALESCE(mt.net_items_revenue - mt.net_cost, 0)) > 0.00
+   OR ABS(COALESCE(mt.net_revenue, 0) - (COALESCE(mt.net_items_revenue, 0) + COALESCE(mt.shipping_revenue, 0))) > 0.00
+   OR ABS(COALESCE(mt.net_gross_profit, 0) - (COALESCE(mt.net_items_revenue, 0) - COALESCE(mt.net_cost, 0))) > 0.00

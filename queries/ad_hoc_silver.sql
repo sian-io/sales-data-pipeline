@@ -1,6 +1,6 @@
 -- Ad-hoc OLTP queries against the normalized 3NF Silver layer.
 
--- 1. Order detail lookup (replace 1 with target order_id)
+-- 1. Order detail lookup (defaults to the earliest order_id in silver.orders)
 SELECT
     o.order_id,
     o.batch_date,

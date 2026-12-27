@@ -59,8 +59,12 @@ def main() -> None:
     )
     if isinstance(date_selection, tuple) and len(date_selection) == 2:
         start_date, end_date = date_selection
+    elif isinstance(date_selection, tuple) and len(date_selection) == 1:
+        start_date = end_date = date_selection[0]
+    elif isinstance(date_selection, tuple) and len(date_selection) == 0:
+        start_date, end_date = min_date, max_date
     else:
-        start_date = end_date = date_selection[0] if isinstance(date_selection, tuple) else date_selection
+        start_date = end_date = date_selection
 
     daily_df = _filter_by_date(data.daily_sales, start_date, end_date)
     regional_df = _filter_by_date(data.regional_sales, start_date, end_date)
