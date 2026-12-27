@@ -72,6 +72,20 @@ services:
         api:
             condition: service_healthy
 
+  dashboard:
+    build:
+      context: ./dashboard
+    container_name: dashboard
+    environment:
+      WAREHOUSE_DB_DSN: postgresql://admin:admin@postgres:5432/pipeline_db
+    ports:
+      - "8501:8501"
+    networks:
+      - etl_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
 
