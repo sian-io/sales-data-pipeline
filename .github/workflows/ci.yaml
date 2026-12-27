@@ -18,12 +18,12 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest fastapi httpx2 pandas pyarrow sqlalchemy requests
-      
+          pip install pytest fastapi httpx requests psycopg2-binary pandas
+
       - name: Run Pytest
         run: |
           # Running as a module adds the root directory to PYTHONPATH automatically
@@ -39,35 +39,92 @@ jobs:
 
       - name: Start Containers
         run: docker compose up -d --build
-    
-      - name: Wait for PostgreSQL Healthcheck
+
+      - name: Wait for Services Health
         run: |
           echo "Waiting for PostgreSQL database health status..."
-          for i in {1..20}; do
+          for i in $(seq 1 20); do
             STATUS=$(docker inspect --format='{{.State.Health.Status}}' postgres)
-            if [ "$STATUS" == "healthy" ]; then
-              echo "PostgreSQL database is ready and accepting connections!"
+            if [ "$STATUS" = "healthy" ]; then
+              echo "PostgreSQL is healthy!"
               break
             fi
-            echo "Current database status: $STATUS. Retrying..."
+            if [ "$i" -eq 20 ]; then
+              echo "PostgreSQL failed to become healthy."
+              docker compose logs postgres
+              exit 1
+            fi
             sleep 3
           done
-        
-      - name: Check Container Statuses
+
+          echo "Waiting for FastAPI /health..."
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:8000/health >/dev/null; then
+              echo "FastAPI is healthy!"
+              break
+            fi
+            if [ "$i" -eq 20 ]; then
+              echo "FastAPI failed health check."
+              docker compose logs api
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "Waiting for Streamlit /_stcore/health..."
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:8501/_stcore/health >/dev/null; then
+              echo "Streamlit dashboard is healthy!"
+              break
+            fi
+            if [ "$i" -eq 20 ]; then
+              echo "Streamlit dashboard failed health check."
+              docker compose logs dashboard
+              exit 1
+            fi
+            sleep 2
+          done
+
+          echo "Waiting for Airflow database check..."
+          for i in $(seq 1 30); do
+            if docker compose exec -T airflow airflow db check; then
+              echo "Airflow metadata DB is ready!"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Airflow failed db check."
+              docker compose logs airflow
+              exit 1
+            fi
+            sleep 2
+          done
+
+      - name: Verify Fresh-Boot Empty Gold State
         run: |
-          docker compose ps
+          GOLD_TABLES=$(docker compose exec -T postgres psql -U admin -d pipeline_db -tAc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'gold';")
+          echo "gold tables before backfill: $GOLD_TABLES"
+          test "$GOLD_TABLES" -eq 0
 
-          # Validate if application containers are active and stable
-          API_STATUS=$(docker inspect --format='{{.State.Running}}' api)
-          AIRFLOW_STATUS=$(docker inspect --format='{{.State.Running}}' airflow)
+      - name: Run Multi-Month Backfill
+        run: |
+          docker compose exec -T airflow python -m scripts.backfill --start-date 2026-02-27 --end-date 2026-03-02
 
-          if [ "$API_STATUS" != "true" ] || [ "$AIRFLOW_STATUS" != "true" ]; then
-            echo "Critical Error: One or more containers crashed after booting."
-            docker compose logs
-            exit 1
-          fi
-          echo "All services are up, healthy, and stable!"
-      
+      - name: Verify Strict DAG Test & Idempotency (2 Consecutive Runs)
+        run: |
+          docker compose exec -T airflow python -m scripts.run_dag_test 2026-03-01
+          docker compose exec -T airflow python -m scripts.run_dag_test 2026-03-01
+
+      - name: Assert SCD2 Counts and Exact Schema Naming
+        run: |
+          EXPIRED_COUNT=$(docker compose exec -T postgres psql -U admin -d pipeline_db -tAc "SELECT COUNT(*) FROM gold.dim_product WHERE is_current = false;")
+          ACTIVE_COUNT=$(docker compose exec -T postgres psql -U admin -d pipeline_db -tAc "SELECT COUNT(*) FROM gold.dim_product WHERE is_current = true;")
+          BAD_SCHEMAS=$(docker compose exec -T postgres psql -U admin -d pipeline_db -tAc "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name IN ('public_silver', 'public_gold');")
+
+          echo "gold.dim_product expired=$EXPIRED_COUNT active=$ACTIVE_COUNT bad_schemas=$BAD_SCHEMAS"
+          test "$EXPIRED_COUNT" -eq 16
+          test "$ACTIVE_COUNT" -eq 48
+          test "$BAD_SCHEMAS" -eq 0
+
       - name: Shutdown Containers
         if: always()
         run: docker compose down -v

@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: raw_customers
+      - name: raw_sellers
+      - name: raw_products
+      - name: raw_orders

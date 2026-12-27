@@ -7,9 +7,14 @@ services:
       - "8000:8000"
     networks:
       - etl_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   postgres:
-    image: postgres:14
+    image: postgres:16-alpine
     container_name: postgres
     environment:
       POSTGRES_USER: admin
@@ -19,7 +24,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db_init:/docker-entrypoint-initdb.d
+      - ./db_init:/docker-entrypoint-initdb.d:z
     networks:
       - etl_net
     healthcheck:
@@ -36,12 +41,28 @@ services:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
       AIRFLOW__CORE__LOAD_EXAMPLES: False
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://admin:admin@postgres:5432/pipeline_db
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://admin:admin@postgres:5432/airflow_db
+      PYTHONPATH: /opt/airflow
+      API_BASE_URL: http://api:8000
+      WAREHOUSE_DB_DSN: postgresql://admin:admin@postgres:5432/pipeline_db
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: pipeline_db
+      DBT_BIN: /opt/airflow/dbt_venv/bin/dbt
+      DBT_PROJECT_DIR: /opt/airflow/dbt
+      DBT_PROFILES_DIR: /opt/airflow/dbt
+      DBT_TARGET_PATH: /tmp/dbt/target
+      DBT_LOG_PATH: /tmp/dbt/logs
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     ports:
       - "8080:8080"
     volumes:
-      - ./airflow/dags:/opt/airflow/dags
-      - ./pipeline:/opt/airflow/dags/pipeline
+      - ./airflow/dags:/opt/airflow/dags:z
+      - ./pipeline:/opt/airflow/pipeline:z
+      - ./scripts:/opt/airflow/scripts:z
+      - ./dbt:/opt/airflow/dbt:z
     command: >
         bash -c "airflow standalone"
     networks:
@@ -50,7 +71,21 @@ services:
         postgres:
             condition: service_healthy
         api:
-            condition: service_started
+            condition: service_healthy
+
+  dashboard:
+    build:
+      context: ./dashboard
+    container_name: dashboard
+    environment:
+      WAREHOUSE_DB_DSN: postgresql://admin:admin@postgres:5432/pipeline_db
+    ports:
+      - "8501:8501"
+    networks:
+      - etl_net
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

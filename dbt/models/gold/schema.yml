@@ -1,0 +1,371 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Conformed calendar date dimension (2024-01-01 through 2028-12-31).
+    columns:
+      - name: date_key
+        data_tests:
+          - unique
+          - not_null
+      - name: full_date
+        data_tests:
+          - unique
+          - not_null
+      - name: year
+        data_tests:
+          - not_null
+      - name: quarter
+        data_tests:
+          - not_null
+      - name: month
+        data_tests:
+          - not_null
+      - name: month_name
+        data_tests:
+          - not_null
+      - name: week_of_year
+        data_tests:
+          - not_null
+      - name: day_of_week
+        data_tests:
+          - not_null
+      - name: day_name
+        data_tests:
+          - not_null
+      - name: is_weekend
+        data_tests:
+          - not_null
+
+  - name: dim_customer
+    description: Conformed PII-scrubbed customer dimension.
+    columns:
+      - name: customer_key
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+      - name: full_name
+        data_tests:
+          - not_null
+      - name: segment
+        data_tests:
+          - not_null
+      - name: city
+        data_tests:
+          - not_null
+      - name: state
+        data_tests:
+          - not_null
+      - name: country
+        data_tests:
+          - not_null
+      - name: age_group
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['18-25', '26-35', '36-45', '46-55', '56+']
+      - name: created_at
+        data_tests:
+          - not_null
+
+  - name: dim_seller
+    description: Conformed PII-scrubbed seller dimension.
+    columns:
+      - name: seller_key
+        data_tests:
+          - unique
+          - not_null
+      - name: seller_id
+        data_tests:
+          - unique
+          - not_null
+      - name: full_name
+        data_tests:
+          - not_null
+      - name: region
+        data_tests:
+          - not_null
+      - name: hire_date
+        data_tests:
+          - not_null
+      - name: is_active
+        data_tests:
+          - not_null
+
+  - name: dim_product
+    description: Deterministic SCD Type 2 product dimension preserving historical attributes, category, and provider names.
+    columns:
+      - name: product_key
+        data_tests:
+          - unique
+          - not_null
+      - name: product_id
+        data_tests:
+          - not_null
+      - name: sku
+        data_tests:
+          - not_null
+      - name: product_name
+        data_tests:
+          - not_null
+      - name: category_name
+        data_tests:
+          - not_null
+      - name: provider_name
+        data_tests:
+          - not_null
+      - name: unit_cost
+        data_tests:
+          - not_null
+      - name: catalog_price
+        data_tests:
+          - not_null
+      - name: is_active
+        data_tests:
+          - not_null
+      - name: row_hash
+        data_tests:
+          - not_null
+      - name: effective_from
+        data_tests:
+          - not_null
+      - name: effective_to
+        data_tests:
+          - not_null
+      - name: is_current
+        data_tests:
+          - not_null
+
+  - name: fact_order_items
+    description: Order line-item grain fact table with point-in-time SCD Type 2 product cost and catalog price.
+    columns:
+      - name: order_item_key
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_orders')
+                field: order_id
+      - name: line_number
+        data_tests:
+          - not_null
+      - name: batch_date
+        data_tests:
+          - not_null
+      - name: order_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: seller_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_seller')
+                field: seller_key
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: order_status
+        data_tests:
+          - not_null
+      - name: is_cancelled
+        data_tests:
+          - not_null
+      - name: is_returned
+        data_tests:
+          - not_null
+      - name: quantity
+        data_tests:
+          - not_null
+      - name: catalog_unit_price
+        data_tests:
+          - not_null
+      - name: unit_price
+        data_tests:
+          - not_null
+      - name: unit_cost
+        data_tests:
+          - not_null
+      - name: discount_amount
+        data_tests:
+          - not_null
+      - name: line_revenue
+        data_tests:
+          - not_null
+      - name: line_cost
+        data_tests:
+          - not_null
+      - name: line_profit
+        data_tests:
+          - not_null
+
+  - name: fact_orders
+    description: Order-header grain fact table aggregated from fact_order_items and joined to payments.
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+      - name: batch_date
+        data_tests:
+          - not_null
+      - name: order_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: shipped_date_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: delivered_date_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: seller_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_seller')
+                field: seller_key
+      - name: order_status
+        data_tests:
+          - not_null
+      - name: is_cancelled
+        data_tests:
+          - not_null
+      - name: is_returned
+        data_tests:
+          - not_null
+      - name: payment_method
+        data_tests:
+          - not_null
+      - name: payment_installments
+        data_tests:
+          - not_null
+      - name: is_paid
+        data_tests:
+          - not_null
+      - name: item_count
+        data_tests:
+          - not_null
+      - name: total_units
+        data_tests:
+          - not_null
+      - name: gross_items_amount
+        data_tests:
+          - not_null
+      - name: shipping_fee
+        data_tests:
+          - not_null
+      - name: total_amount
+        data_tests:
+          - not_null
+      - name: total_cost
+        data_tests:
+          - not_null
+      - name: gross_profit
+        data_tests:
+          - not_null
+
+  - name: mart_daily_sales
+    description: Daily commercial sales and fulfillment KPI mart.
+    columns:
+      - name: batch_date
+        data_tests:
+          - unique
+          - not_null
+      - name: date_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: total_orders
+        data_tests:
+          - not_null
+      - name: valid_orders
+        data_tests:
+          - not_null
+      - name: cancelled_orders
+        data_tests:
+          - not_null
+      - name: returned_orders
+        data_tests:
+          - not_null
+      - name: cancellation_rate_pct
+        data_tests:
+          - not_null
+      - name: return_rate_pct
+        data_tests:
+          - not_null
+      - name: unique_customers
+        data_tests:
+          - not_null
+      - name: total_units
+        data_tests:
+          - not_null
+      - name: gross_revenue
+        data_tests:
+          - not_null
+      - name: net_items_revenue
+        data_tests:
+          - not_null
+      - name: shipping_revenue
+        data_tests:
+          - not_null
+      - name: net_revenue
+        data_tests:
+          - not_null
+      - name: net_cost
+        data_tests:
+          - not_null
+      - name: net_gross_profit
+        data_tests:
+          - not_null
+      - name: gross_margin_pct
+        data_tests:
+          - not_null
+      - name: avg_order_value
+        data_tests:
+          - not_null
