@@ -12,9 +12,9 @@ UNION ALL
 
 SELECT 'payment_reconciliation_mismatch' AS violation, o.order_id::text AS record_key
 FROM {{ ref('orders') }} AS o
-JOIN {{ ref('payments') }} AS p
+LEFT JOIN {{ ref('payments') }} AS p
     ON p.order_id = o.order_id
-JOIN (
+LEFT JOIN (
     SELECT
         order_id,
         SUM(quantity * unit_price) AS items_subtotal
@@ -22,4 +22,6 @@ JOIN (
     GROUP BY order_id
 ) AS oi
     ON oi.order_id = o.order_id
-WHERE ABS(p.amount - (oi.items_subtotal + o.shipping_fee)) > 0.00
+WHERE p.order_id IS NULL
+    OR oi.order_id IS NULL
+    OR ABS(p.amount - (COALESCE(oi.items_subtotal, 0) + o.shipping_fee)) > 0.00

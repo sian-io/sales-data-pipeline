@@ -31,10 +31,10 @@ UNION ALL
 
 SELECT 'invalid_customer_state_length' AS violation, customer_id::text AS record_key
 FROM {{ ref('customers') }}
-WHERE LENGTH(state) <> 2
+WHERE state !~ '^[A-Z]{2}$'
 
 UNION ALL
 
 SELECT 'invalid_provider_state_length' AS violation, provider_id::text AS record_key
 FROM {{ ref('providers') }}
-WHERE LENGTH(state) <> 2
+WHERE state !~ '^[A-Z]{2}$'

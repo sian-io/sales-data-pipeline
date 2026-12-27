@@ -11,4 +11,4 @@ SELECT DISTINCT ON (provider_id)
     provider_country AS country,
     provider_created_at AS created_at
 FROM {{ ref('_int_product_snapshots') }}
-ORDER BY provider_id, batch_date DESC
+ORDER BY provider_id, batch_date DESC, product_id DESC
