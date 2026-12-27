@@ -1,0 +1,359 @@
+version: 2
+
+models:
+  - name: categories
+    description: Deduplicated product categories (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: category_id
+        data_type: smallint
+        data_tests:
+          - unique
+          - not_null
+      - name: category_name
+        data_type: text
+        data_tests:
+          - not_null
+
+  - name: providers
+    description: Deduplicated product providers (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: provider_id
+        data_type: smallint
+        data_tests:
+          - unique
+          - not_null
+      - name: tax_id
+        data_type: text
+        data_tests:
+          - not_null
+      - name: legal_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: trade_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: contact_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: email
+        data_type: text
+        data_tests:
+          - not_null
+      - name: phone
+        data_type: text
+        data_tests:
+          - not_null
+      - name: city
+        data_type: text
+        data_tests:
+          - not_null
+      - name: state
+        data_type: text
+        data_tests:
+          - not_null
+      - name: country
+        data_type: text
+        data_tests:
+          - not_null
+      - name: created_at
+        data_type: timestamp
+        data_tests:
+          - not_null
+
+  - name: products
+    description: Latest product snapshot per product_id (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: product_id
+        data_type: integer
+        data_tests:
+          - unique
+          - not_null
+      - name: sku
+        data_type: text
+        data_tests:
+          - not_null
+      - name: product_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: description
+        data_type: text
+        data_tests:
+          - not_null
+      - name: category_id
+        data_type: smallint
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category_id
+      - name: provider_id
+        data_type: smallint
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('providers')
+                field: provider_id
+      - name: unit_cost
+        data_type: numeric(10, 2)
+        data_tests:
+          - not_null
+      - name: catalog_price
+        data_type: numeric(10, 2)
+        data_tests:
+          - not_null
+      - name: is_active
+        data_type: boolean
+        data_tests:
+          - not_null
+      - name: as_of_date
+        data_type: date
+        data_tests:
+          - not_null
+
+  - name: customers
+    description: Deduplicated customers (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_id
+        data_type: integer
+        data_tests:
+          - unique
+          - not_null
+      - name: tax_id
+        data_type: text
+        data_tests:
+          - not_null
+      - name: first_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: last_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: email
+        data_type: text
+        data_tests:
+          - not_null
+      - name: phone
+        data_type: text
+        data_tests:
+          - not_null
+      - name: birth_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: segment
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Retail', 'Premium', 'Wholesale']
+      - name: city
+        data_type: text
+        data_tests:
+          - not_null
+      - name: state
+        data_type: text
+        data_tests:
+          - not_null
+      - name: country
+        data_type: text
+        data_tests:
+          - not_null
+      - name: created_at
+        data_type: timestamp
+        data_tests:
+          - not_null
+
+  - name: sellers
+    description: Deduplicated sellers (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: seller_id
+        data_type: integer
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: last_name
+        data_type: text
+        data_tests:
+          - not_null
+      - name: email
+        data_type: text
+        data_tests:
+          - not_null
+      - name: phone
+        data_type: text
+        data_tests:
+          - not_null
+      - name: hire_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: region
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North', 'Northeast', 'Center-West', 'Southeast', 'South']
+      - name: is_active
+        data_type: boolean
+        data_tests:
+          - not_null
+      - name: created_at
+        data_type: timestamp
+        data_tests:
+          - not_null
+
+  - name: orders
+    description: Order headers across all statuses including Cancelled (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: bigint
+        data_tests:
+          - unique
+          - not_null
+      - name: batch_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: customer_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('customers')
+                field: customer_id
+      - name: seller_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('sellers')
+                field: seller_id
+      - name: status
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned']
+      - name: ordered_at
+        data_type: timestamp
+        data_tests:
+          - not_null
+      - name: shipped_at
+        data_type: timestamp
+      - name: delivered_at
+        data_type: timestamp
+      - name: shipping_fee
+        data_type: numeric(8, 2)
+        data_tests:
+          - not_null
+
+  - name: order_items
+    description: Order line items exploded from bronze.raw_orders payload->items (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - name: line_number
+        data_type: smallint
+        data_tests:
+          - not_null
+      - name: batch_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: product_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('products')
+                field: product_id
+      - name: quantity
+        data_type: smallint
+        data_tests:
+          - not_null
+      - name: unit_price
+        data_type: numeric(10, 2)
+        data_tests:
+          - not_null
+
+  - name: payments
+    description: Order payment records parsed from bronze.raw_orders payload->payment (3NF Silver layer).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: bigint
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('orders')
+                field: order_id
+      - name: batch_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: method
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Credit Card', 'Pix', 'Debit Card', 'Bank Transfer', 'Cash']
+      - name: installments
+        data_type: smallint
+        data_tests:
+          - not_null
+      - name: amount
+        data_type: numeric(12, 2)
+        data_tests:
+          - not_null
+      - name: paid_at
+        data_type: timestamp
