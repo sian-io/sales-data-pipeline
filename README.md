@@ -1,5 +1,7 @@
 # Sales Data Pipeline
 
+[![CI](https://github.com/sian-io/sales-data-pipeline/actions/workflows/ci.yaml/badge.svg)](https://github.com/sian-io/sales-data-pipeline/actions/workflows/ci.yaml)
+
 End-to-end Medallion data pipeline built with **FastAPI**, **PostgreSQL 16**, **dbt-postgres**, **Apache Airflow 3**, and **Streamlit**. FastAPI serves as the sole upstream source of truth (including deterministic monthly product price/cost revisions). A thin Python EL layer lands untouched per-record JSONB into `bronze`, `dbt-postgres` transforms and tests both a strict 3NF `silver` schema and a dual-grain Kimball `gold` star schema (with deterministic SQL window-function SCD Type 2 and PII stripping), and Streamlit serves analytics strictly from `gold`.
 
 ## System Architecture
@@ -312,7 +314,7 @@ Example SQL queries are provided in:
 | [002](docs/adr/002-api-source-of-truth-and-3nf-silver.md) | FastAPI Sole Source of Truth, Bronze JSONB, and Strict 3NF Silver | Accepted |
 | [003](docs/adr/003-kimball-dual-grain-and-deterministic-scd2.md) | Kimball Dual-Grain Star Schema, PII Stripping, and Deterministic SCD Type 2 | Accepted |
 
-## Local Testing
+## Testing & CI
 
 Install Python 3.11+ dependencies and run `pytest`:
 
@@ -326,3 +328,11 @@ Test suites:
 - `tests/test_bronze.py` — atomic Bronze JSONB loading and dbt runner invocation
 - `tests/test_backfill.py` — backfill date-range orchestration and CLI behavior
 - `tests/test_dashboard.py` — Gold-only query layer, empty-state handling, and KPI aggregation
+
+### CI & Branch Protection
+
+[`.github/workflows/ci.yaml`](.github/workflows/ci.yaml) runs on pushes and pull requests to `main`:
+- **`unit-tests`**: runs `pytest` on Python 3.11.
+- **`infra-integration`**: boots the full Docker stack, verifies empty-state startup, runs a multi-month backfill, executes two consecutive `run_dag_test` runs for idempotency, and asserts Gold SCD Type 2 row counts and schema names.
+
+`main` is protected by a GitHub branch ruleset requiring pull requests, blocking force pushes, and enforcing `unit-tests`, `infra-integration`, and **GitGuardian Security Checks** before merge.
