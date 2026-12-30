@@ -4,6 +4,10 @@
 
 End-to-end Medallion data pipeline built with **FastAPI**, **PostgreSQL 16**, **dbt-postgres**, **Apache Airflow 3**, and **Streamlit**. FastAPI serves as the sole upstream source of truth (including deterministic monthly product price/cost revisions). A thin Python EL layer lands untouched per-record JSONB into `bronze`, `dbt-postgres` transforms and tests both a strict 3NF `silver` schema and a dual-grain Kimball `gold` star schema (with deterministic SQL window-function SCD Type 2 and PII stripping), and Streamlit serves analytics strictly from `gold`.
 
+## Dashboard
+
+![Sales Analytics Dashboard walkthrough](docs/assets/dashboard-demo.gif)
+
 ## System Architecture
 
 ```mermaid
